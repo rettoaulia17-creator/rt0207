@@ -3,18 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="shortcut icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="shortcut icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#1b1431">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Sistem RT 2/7 WARGA</title>
-<style>html,body{margin:0;height:100%;background:#1b1431}iframe{border:0;width:100%;height:100%}</style>
+<style>
+html,body{margin:0;height:100%;background:#1b1431}
+iframe{border:0;width:100%;height:100%}
+/* TOMBOL BAGIKAN */
+#btnShare{
+  position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  z-index:9999;width:46px;height:46px;border:none;border-radius:50%;
+  background:rgba(37,99,235,.92);color:#fff;font-size:20px;line-height:1;
+  box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer;
+}
+</style>
 </head>
 <body>
-<iframe id="app"></iframe>
+<iframe id="app" allow="web-share"></iframe>
+
+<!-- TOMBOL BAGIKAN -->
+<button id="btnShare" aria-label="Bagikan aplikasi" title="Bagikan">&#10150;</button>
 
 <script>
 const EXEC = 'https://script.google.com/macros/s/AKfycbw8MU-Jh9WydxKUYkrnukJqvMkckFjozWOVE1PnMBH3rvVoNrJm4Ko3FwD5j8EBXO8n/exec';
@@ -49,6 +62,20 @@ async function check() {
     }
   } catch (e) { console.error(e); }
 }
+
+/* TOMBOL BAGIKAN */
+document.getElementById('btnShare').addEventListener('click', async () => {
+  const data = {
+    title: 'Sistem RT 02/07',
+    text: 'Buka aplikasi Sistem Informasi RT 02/RW 07',
+    url: 'https://rettoaulia17-creator.github.io/rt0207/'
+  };
+  if (navigator.share) {
+    try { await navigator.share(data); } catch (e) {}
+  } else {
+    window.open('https://wa.me/?text=' + encodeURIComponent(data.text + ' ' + data.url));
+  }
+});
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
