@@ -31,14 +31,42 @@ iframe{border:0;width:100%;height:100%}
 
 <script>
 const EXEC = 'https://script.google.com/macros/s/AKfycbw8MU-Jh9WydxKUYkrnukJqvMkckFjozWOVE1PnMBH3rvVoNrJm4Ko3FwD5j8EBXO8n/exec';
-const SEEN_KEY = 'pwa-info-seen';
 const SEEN_AFTER_MS = 12000;
+const DB_NAME = 'rt-badge-warga', STORE = 'kv', KEY_SEEN = 'seen';
 let latestIds = [], timer = null;
 
 document.getElementById('app').src = EXEC;
 
-const getSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)); } catch (e) { return null; } };
-const setSeen = (ids) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(ids)); } catch (e) {} };
+/* ---- penyimpanan "sudah dilihat" di IndexedDB (dipakai bersama sw.js) ---- */
+function openDb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function getSeen() {
+  try {
+    const db = await openDb();
+    return await new Promise((res, rej) => {
+      const q = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY_SEEN);
+      q.onsuccess = () => res(q.result === undefined ? null : q.result);
+      q.onerror = () => rej(q.error);
+    });
+  } catch (e) { return null; }
+}
+async function setSeen(ids) {
+  try {
+    const db = await openDb();
+    await new Promise((res, rej) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(ids, KEY_SEEN);
+      tx.oncomplete = () => res();
+      tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) {}
+}
 
 function paint(n) {
   if ('setAppBadge' in navigator) { n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge(); }
@@ -50,14 +78,14 @@ async function check() {
     const r = await fetch(EXEC + '?action=badge&t=' + Date.now());
     const d = await r.json();
     latestIds = d.info.map(x => String(x.id));
-    let seen = getSeen();
-    if (seen === null) { setSeen(latestIds); seen = latestIds; }
+    let seen = await getSeen();
+    if (seen === null) { await setSeen(latestIds); seen = latestIds; }
     const unseen = latestIds.filter(id => seen.indexOf(id) < 0).length;
     paint(unseen);
     if (unseen && !document.hidden && !timer) {
-      timer = setTimeout(() => {
+      timer = setTimeout(async () => {
         timer = null;
-        if (!document.hidden) { setSeen(latestIds); paint(0); }
+        if (!document.hidden) { await setSeen(latestIds); paint(0); }
       }, SEEN_AFTER_MS);
     }
   } catch (e) { console.error(e); }
@@ -77,7 +105,26 @@ document.getElementById('btnShare').addEventListener('click', async () => {
   }
 });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+/* ---- service worker + Periodic Background Sync ---- */
+async function setupSw() {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    if ('periodicSync' in reg) {
+      let ok = true;
+      try {
+        const st = await navigator.permissions.query({ name: 'periodic-background-sync' });
+        ok = st.state === 'granted';
+      } catch (e) {}
+      if (ok) {
+        try { await reg.periodicSync.register('cek-info', { minInterval: 60 * 60 * 1000 }); } catch (e) { console.log(e); }
+      }
+    }
+  } catch (e) { console.error(e); }
+}
+
+setupSw();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 check();
 setInterval(check, 60000);
