@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Sistem RT 2/7 WARGA</title>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <style>
 html,body{margin:0;height:100%;background:#1b1431}
 iframe{border:0;width:100%;height:100%}
@@ -21,16 +22,24 @@ iframe{border:0;width:100%;height:100%}
   background:rgba(37,99,235,.92);color:#fff;font-size:20px;line-height:1;
   box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer;
 }
+/* TOMBOL AKTIFKAN NOTIFIKASI */
+#btnNotif{
+  position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));
+  z-index:9999;display:none;height:42px;padding:0 16px;border:none;border-radius:21px;
+  background:rgba(22,163,74,.95);color:#fff;font:600 14px system-ui,sans-serif;
+  box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer;
+}
 </style>
 </head>
 <body>
 <iframe id="app" allow="web-share"></iframe>
 
-<!-- TOMBOL BAGIKAN -->
+<button id="btnNotif">&#128276; Aktifkan notifikasi</button>
 <button id="btnShare" aria-label="Bagikan aplikasi" title="Bagikan">&#10150;</button>
 
 <script>
 const EXEC = 'https://script.google.com/macros/s/AKfycbw8MU-Jh9WydxKUYkrnukJqvMkckFjozWOVE1PnMBH3rvVoNrJm4Ko3FwD5j8EBXO8n/exec';
+const ONESIGNAL_APP_ID = 'da226f6e-2b76-41b2-a8d5-f5baed018b26';
 const SEEN_AFTER_MS = 12000;
 const DB_NAME = 'rt-badge-warga', STORE = 'kv', KEY_SEEN = 'seen';
 let latestIds = [], timer = null;
@@ -105,11 +114,56 @@ document.getElementById('btnShare').addEventListener('click', async () => {
   }
 });
 
-/* ---- service worker + Periodic Background Sync ---- */
-async function setupSw() {
+/* ---- ONESIGNAL: notifikasi push ---- */
+const btnNotif = document.getElementById('btnNotif');
+let OS = null;
+
+function refreshNotifBtn() {
+  if (!OS) return;
+  let on = false;
+  try { on = !!OS.User.PushSubscription.optedIn; } catch (e) {}
+  btnNotif.style.display = on ? 'none' : 'block';
+}
+
+window.OneSignalDeferred = window.OneSignalDeferred || [];
+OneSignalDeferred.push(async function (OneSignal) {
+  OS = OneSignal;
+  await OneSignal.init({
+    appId: ONESIGNAL_APP_ID,
+    serviceWorkerPath: '/rt0207/sw.js',
+    serviceWorkerParam: { scope: '/rt0207/' },
+    notifyButton: { enable: false }
+  });
+  /* izin sudah pernah diberikan di HP tetapi belum terdaftar di OneSignal */
+  try {
+    if (Notification.permission === 'granted' && !OneSignal.User.PushSubscription.optedIn) {
+      await OneSignal.User.PushSubscription.optIn();
+    }
+  } catch (e) { console.log(e); }
+  try { OneSignal.User.PushSubscription.addEventListener('change', refreshNotifBtn); } catch (e) {}
+  refreshNotifBtn();
+});
+
+btnNotif.addEventListener('click', async () => {
+  if (!OS) { alert('Notifikasi belum siap. Coba lagi beberapa detik lagi.'); return; }
+  if ('Notification' in window && Notification.permission === 'denied') {
+    alert('Notifikasi diblokir. Buka pengaturan aplikasi atau situs di HP, lalu izinkan Notifikasi.');
+    return;
+  }
+  try {
+    await OS.Notifications.requestPermission();
+    if (Notification.permission === 'granted') await OS.User.PushSubscription.optIn();
+  } catch (e) { console.log(e); }
+  refreshNotifBtn();
+});
+
+/* ---- Periodic Background Sync (badge saat app tertutup) ---- */
+async function setupPeriodic() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    const reg = await navigator.serviceWorker.register('sw.js');
+    /* service worker didaftarkan oleh OneSignal; kalau belum ada, daftarkan sendiri */
+    let reg = await navigator.serviceWorker.getRegistration('/rt0207/');
+    if (!reg) reg = await navigator.serviceWorker.register('sw.js', { scope: '/rt0207/' });
     await navigator.serviceWorker.ready;
     if ('periodicSync' in reg) {
       let ok = true;
@@ -124,7 +178,7 @@ async function setupSw() {
   } catch (e) { console.error(e); }
 }
 
-setupSw();
+setTimeout(setupPeriodic, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 check();
 setInterval(check, 60000);
