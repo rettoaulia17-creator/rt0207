@@ -118,30 +118,44 @@ document.getElementById('btnShare').addEventListener('click', async () => {
 const btnNotif = document.getElementById('btnNotif');
 let OS = null;
 
+function subId() {
+  try { return OS.User.PushSubscription.id || null; } catch (e) { return null; }
+}
 function refreshNotifBtn() {
   if (!OS) return;
-  let on = false;
-  try { on = !!OS.User.PushSubscription.optedIn; } catch (e) {}
-  btnNotif.style.display = on ? 'none' : 'block';
+  /* dianggap terdaftar hanya kalau sudah punya id langganan dari OneSignal */
+  btnNotif.style.display = subId() ? 'none' : 'block';
 }
 
 window.OneSignalDeferred = window.OneSignalDeferred || [];
 OneSignalDeferred.push(async function (OneSignal) {
   OS = OneSignal;
+
+  /* 1) daftarkan service worker di /rt0207/ LEBIH DULU, supaya OneSignal memakainya */
+  try {
+    if ('serviceWorker' in navigator) {
+      await navigator.serviceWorker.register('OneSignalSDKWorker.js', { scope: '/rt0207/' });
+      await navigator.serviceWorker.ready;
+    }
+  } catch (e) { console.log('Daftar service worker gagal:', e); }
+
+  /* 2) baru inisialisasi OneSignal */
   await OneSignal.init({
     appId: ONESIGNAL_APP_ID,
     serviceWorkerParam: { scope: '/rt0207/' },
     serviceWorkerPath: 'rt0207/OneSignalSDKWorker.js',
     notifyButton: { enable: false }
   });
+
   /* izin sudah pernah diberikan di HP tetapi belum terdaftar di OneSignal */
   try {
-    if (Notification.permission === 'granted' && !OneSignal.User.PushSubscription.optedIn) {
+    if (Notification.permission === 'granted' && !subId()) {
       await OneSignal.User.PushSubscription.optIn();
     }
   } catch (e) { console.log(e); }
   try { OneSignal.User.PushSubscription.addEventListener('change', refreshNotifBtn); } catch (e) {}
   refreshNotifBtn();
+  setTimeout(refreshNotifBtn, 3000);
 });
 
 btnNotif.addEventListener('click', async () => {
@@ -154,14 +168,13 @@ btnNotif.addEventListener('click', async () => {
     await OS.Notifications.requestPermission();
     if (Notification.permission === 'granted') await OS.User.PushSubscription.optIn();
   } catch (e) { console.log(e); }
-  refreshNotifBtn();
+  setTimeout(refreshNotifBtn, 1500);
 });
 
 /* ---- Periodic Background Sync (badge saat app tertutup) ---- */
 async function setupPeriodic() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    /* service worker didaftarkan oleh OneSignal; kalau belum ada, daftarkan sendiri */
     let reg = await navigator.serviceWorker.getRegistration('/rt0207/');
     if (!reg) reg = await navigator.serviceWorker.register('OneSignalSDKWorker.js', { scope: '/rt0207/' });
     await navigator.serviceWorker.ready;
