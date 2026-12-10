@@ -1,6 +1,6 @@
 importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 
-const BASE = 'https://https://script.google.com/macros/s/AKfycbxyibRoUj7FiPi8M9q_p0GRuvUfcQWMhELs4H8NfYboPRk7-VNIRiU8lxmteTilvjms/exec';
+const BASE = 'https://script.google.com/macros/s/AKfycbxyibRoUj7FiPi8M9q_p0GRuvUfcQWMhELs4H8NfYboPRk7-VNIRiU8lxmteTilvjms/exec';
 const DB_NAME = 'rt-badge-warga';
 const STORE = 'kv';
 const KEY_SEEN = 'seen';
