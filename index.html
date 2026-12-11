@@ -100,7 +100,7 @@ window.addEventListener('message', function (e) {
 });
 /* cadangan bila sinyal tidak datang */
 document.getElementById('app').addEventListener('load', function () { setTimeout(siap, 200); });
-setTimeout(siap, 8000);
+setTimeout(siap, 1000);   // layar loading tampil maksimal 1 detik
 
 document.getElementById('app').src = EXEC;
 
