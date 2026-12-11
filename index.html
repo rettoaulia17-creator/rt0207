@@ -7,14 +7,43 @@
 <link rel="shortcut icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<meta name="theme-color" content="#1b1431">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Sistem RT 2/7 WARGA</title>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 <style>
-html,body{margin:0;height:100%;background:#1b1431}
-iframe{border:0;width:100%;height:100%}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+iframe{border:0;width:100%;height:100%;display:block;background:#000}
+
+/* ===== LAYAR LOADING (menutupi layar putih saat aplikasi dimuat) ===== */
+#loader{
+  position:fixed;inset:0;z-index:9000;background:#000;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#e8eaee;
+  transition:opacity .45s ease,visibility .45s ease;
+}
+#loader.hilang{opacity:0;visibility:hidden}
+.ld-logo{position:relative;width:76px;height:76px;display:grid;place-items:center}
+.ld-logo img{width:46px;height:46px;border-radius:10px;animation:denyut 1.6s ease-in-out infinite}
+.ld-cincin{
+  position:absolute;inset:0;border-radius:50%;
+  border:4px solid rgba(255,255,255,.10);
+  border-top-color:#39d9a4;border-right-color:#5fa8ff;
+  animation:putar .9s linear infinite;
+}
+@keyframes putar{to{transform:rotate(360deg)}}
+@keyframes denyut{0%,100%{transform:scale(1)}50%{transform:scale(.9)}}
+.ld-judul{font-size:17px;font-weight:800;letter-spacing:.08em}
+.ld-sub{font-size:12.5px;color:#a3a6ad;margin-top:-10px}
+.ld-titik span{
+  display:inline-block;width:8px;height:8px;margin:0 3px;border-radius:50%;
+  background:#39d9a4;animation:lompat 1s ease-in-out infinite;
+}
+.ld-titik span:nth-child(2){animation-delay:.15s;background:#5fa8ff}
+.ld-titik span:nth-child(3){animation-delay:.3s;background:#ffd24f}
+@keyframes lompat{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-8px);opacity:1}}
+
 /* TOMBOL BAGIKAN */
 #btnShare{
   position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));
@@ -29,10 +58,22 @@ iframe{border:0;width:100%;height:100%}
   background:rgba(22,163,74,.95);color:#fff;font:600 14px system-ui,sans-serif;
   box-shadow:0 4px 12px rgba(0,0,0,.35);cursor:pointer;
 }
+/* Tombol disembunyikan selama layar loading tampil */
+body.memuat #btnShare,body.memuat #btnNotif{visibility:hidden}
 </style>
 </head>
-<body>
-<iframe id="app" allow="web-share"></iframe>
+<body class="memuat">
+<div id="loader" role="status" aria-label="Memuat aplikasi">
+  <div class="ld-logo">
+    <div class="ld-cincin"></div>
+    <img src="icons/icon-192.png" alt="">
+  </div>
+  <div class="ld-judul">RT 02 / RW 07</div>
+  <div class="ld-sub">Sistem Informasi Warga</div>
+  <div class="ld-titik"><span></span><span></span><span></span></div>
+</div>
+
+<iframe id="app" allow="web-share; autoplay; fullscreen"></iframe>
 
 <button id="btnNotif">&#128276; Aktifkan notifikasi</button>
 <button id="btnShare" aria-label="Bagikan aplikasi" title="Bagikan">&#10150;</button>
@@ -43,6 +84,23 @@ const ONESIGNAL_APP_ID = 'da226f6e-2b76-41b2-a8d5-f5baed018b26';
 const SEEN_AFTER_MS = 12000;
 const DB_NAME = 'rt-badge-warga', STORE = 'kv', KEY_SEEN = 'seen';
 let latestIds = [], timer = null;
+
+/* ---- LAYAR LOADING ---- */
+const loader = document.getElementById('loader');
+let sudahSiap = false;
+function siap() {
+  if (sudahSiap) return;
+  sudahSiap = true;
+  loader.classList.add('hilang');
+  document.body.classList.remove('memuat');
+}
+/* sinyal tepat dari aplikasi Apps Script (Index.html mengirim 'rt-siap') */
+window.addEventListener('message', function (e) {
+  if (e.data === 'rt-siap') siap();
+});
+/* cadangan bila sinyal tidak datang */
+document.getElementById('app').addEventListener('load', function () { setTimeout(siap, 2500); });
+setTimeout(siap, 12000);
 
 document.getElementById('app').src = EXEC;
 
