@@ -99,8 +99,8 @@ window.addEventListener('message', function (e) {
   if (e.data === 'rt-siap') siap();
 });
 /* cadangan bila sinyal tidak datang */
-document.getElementById('app').addEventListener('load', function () { setTimeout(siap, 2500); });
-setTimeout(siap, 12000);
+document.getElementById('app').addEventListener('load', function () { setTimeout(siap, 200); });
+setTimeout(siap, 8000);
 
 document.getElementById('app').src = EXEC;
 
