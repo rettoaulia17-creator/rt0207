@@ -100,7 +100,7 @@ window.addEventListener('message', function (e) {
 });
 /* cadangan: event load iframe baru terpicu setelah isi aplikasi selesai dimuat */
 document.getElementById('app').addEventListener('load', function () { siap(); });
-setTimeout(siap, 15000);  // pengaman saja: bila sinyal & event load sama-sama tidak datang
+setTimeout(siap, 2000);   // layar loading tampil maksimal 2 detik (bisa lebih cepat bila aplikasi sudah siap)
 
 document.getElementById('app').src = EXEC;
 
