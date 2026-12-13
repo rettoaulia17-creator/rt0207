@@ -60,6 +60,11 @@ iframe{border:0;width:100%;height:100%;display:block;background:#000}
 }
 /* Tombol disembunyikan selama layar loading tampil */
 body.memuat #btnShare,body.memuat #btnNotif{visibility:hidden}
+/* TOMBOL BAGIKAN: kecil, persis di bawah tombol panah */
+#btnShare{right:14px;width:32px;height:32px;font-size:15px}
+@media(max-width:899px){
+  #btnShare,#btnNotif{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+}  
 </style>
 </head>
 <body class="memuat">
