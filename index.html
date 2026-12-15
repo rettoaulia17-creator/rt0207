@@ -64,7 +64,7 @@ body.memuat #btnShare,body.memuat #btnNotif{visibility:hidden}
 #btnShare{right:14px;width:32px;height:32px;font-size:15px}
 @media(max-width:899px){
   #btnShare,#btnNotif{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
-}  
+}
 </style>
 </head>
 <body class="memuat">
@@ -181,13 +181,19 @@ document.getElementById('btnShare').addEventListener('click', async () => {
 const btnNotif = document.getElementById('btnNotif');
 let OS = null;
 
-function subId() {
-  try { return OS.User.PushSubscription.id || null; } catch (e) { return null; }
+/* PERBAIKAN: dianggap berlangganan hanya jika izin 'granted' DAN optedIn true.
+   (Sebelumnya memakai PushSubscription.id, padahal id bisa sudah ada walau belum subscribed,
+   sehingga tombol "Aktifkan notifikasi" ikut tersembunyi.) */
+function sudahBerlangganan() {
+  try {
+    return ('Notification' in window) &&
+           Notification.permission === 'granted' &&
+           OS.User.PushSubscription.optedIn === true;
+  } catch (e) { return false; }
 }
 function refreshNotifBtn() {
   if (!OS) return;
-  /* dianggap terdaftar hanya kalau sudah punya id langganan dari OneSignal */
-  btnNotif.style.display = subId() ? 'none' : 'block';
+  btnNotif.style.display = sudahBerlangganan() ? 'none' : 'block';
 }
 
 window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -203,23 +209,34 @@ OneSignalDeferred.push(async function (OneSignal) {
   } catch (e) { console.log('Daftar service worker gagal:', e); }
 
   /* 2) baru inisialisasi OneSignal */
-  await OneSignal.init({
-    appId: ONESIGNAL_APP_ID,
-    serviceWorkerParam: { scope: '/rt0207/' },
-    serviceWorkerPath: 'rt0207/OneSignalSDKWorker.js',
-    notifyButton: { enable: false }
-  });
-
-  /* izin sudah pernah diberikan di HP tetapi belum terdaftar di OneSignal */
   try {
-    if (Notification.permission === 'granted' && !subId()) {
+    await OneSignal.init({
+      appId: ONESIGNAL_APP_ID,
+      serviceWorkerParam: { scope: '/rt0207/' },
+      serviceWorkerPath: 'rt0207/OneSignalSDKWorker.js',
+      notifyButton: { enable: false }
+    });
+  } catch (e) {
+    alert('OneSignal gagal: ' + (e && e.message || e));   // sementara, untuk diagnosis; hapus setelah stabil
+    return;
+  }
+
+  /* izin sudah pernah diberikan di HP tetapi belum opt-in di OneSignal */
+  try {
+    if (Notification.permission === 'granted' && OneSignal.User.PushSubscription.optedIn !== true) {
       await OneSignal.User.PushSubscription.optIn();
     }
   } catch (e) { console.log(e); }
   try { OneSignal.User.PushSubscription.addEventListener('change', refreshNotifBtn); } catch (e) {}
+  try { OneSignal.Notifications.addEventListener('permissionChange', refreshNotifBtn); } catch (e) {}
   refreshNotifBtn();
   setTimeout(refreshNotifBtn, 3000);
 });
+
+/* Jika SDK OneSignal tidak termuat sama sekali (jaringan/CDN), tetap tampilkan tombol */
+setTimeout(function () {
+  if (!OS) btnNotif.style.display = 'block';
+}, 8000);
 
 btnNotif.addEventListener('click', async () => {
   if (!OS) { alert('Notifikasi belum siap. Coba lagi beberapa detik lagi.'); return; }
