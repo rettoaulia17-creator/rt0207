@@ -4,10 +4,29 @@ const BASE = 'https://script.google.com/macros/s/AKfycbxyibRoUj7FiPi8M9q_p0GRuvU
 const DB_NAME = 'rt-badge-warga';
 const STORE = 'kv';
 const KEY_SEEN = 'seen';
+const CACHE = 'rt0207-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-self.addEventListener('fetch', () => {});
+
+/* Cache: ambil dari internet dulu, pakai salinan hanya saat offline.
+   Hanya file di GitHub Pages; data Apps Script tidak disimpan. */
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(req)
+      .then(res => {
+        if (res.ok) {
+          const copy = res.clone();
+          event.waitUntil(caches.open(CACHE).then(c => c.put(req, copy)));
+        }
+        return res;
+      })
+      .catch(async () => (await caches.match(req)) || Response.error())
+  );
+});
 
 function openDb() {
   return new Promise((res, rej) => {
